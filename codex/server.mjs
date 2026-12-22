@@ -18,6 +18,8 @@ function themeConfig(dataDir) {
   const bounded = (value, fallback, min, max) =>
     Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
   let config = {
+    nativeStyle: saved.nativeStyle !== false,
+    showUsage: saved.showUsage !== false,
     skinEnabled: saved.skinEnabled !== false,
     glassOpacity: bounded(saved.glassOpacity, .58, .2, .98),
     glassBlur: bounded(saved.glassBlur, 18, 0, 40),
@@ -27,6 +29,8 @@ function themeConfig(dataDir) {
     getConfig: () => config,
     updateConfig(patch) {
       const next = {
+        nativeStyle: typeof patch.nativeStyle === 'boolean' ? patch.nativeStyle : config.nativeStyle,
+        showUsage: typeof patch.showUsage === 'boolean' ? patch.showUsage : config.showUsage,
         skinEnabled: typeof patch.skinEnabled === 'boolean' ? patch.skinEnabled : config.skinEnabled,
         glassOpacity: bounded(patch.glassOpacity, config.glassOpacity, .2, .98),
         glassBlur: bounded(patch.glassBlur, config.glassBlur, 0, 40),

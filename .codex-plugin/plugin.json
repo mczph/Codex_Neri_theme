@@ -1,7 +1,7 @@
 {
   "name": "neri-desktop-theme",
-  "version": "1.1.62",
-  "description": "独立音理桌面主题：毛玻璃、图标、边框、光标与文字粒子特效",
+  "version": "1.2.0",
+  "description": "Codex 原生外观与本地会话用量，可切换音理完整主题",
   "author": {
     "name": "Neri"
   },
@@ -9,7 +9,7 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Neri Desktop Theme",
-    "shortDescription": "音理完整主题与文字特效",
+    "shortDescription": "原生外观、会话用量与音理主题",
     "longDescription": "支持原生快捷方式、音理样式、实时额度图标、悬浮设置、光标和文字粒子。",
     "developerName": "Neri",
     "category": "Productivity",

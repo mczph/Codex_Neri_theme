@@ -1,3 +1,4 @@
+import { usageReader } from './usage.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CdpSession, listCdpTargets } from '../sidecars/prism_studio/cdp-bridge.mjs';
@@ -13,6 +14,34 @@ const neriAssetBase = appFileUrl(fileURLToPath(new URL('../assets/neri-chatgpt-u
 const neriOverlayMode = process.env.CODEX_PRISM_NERI_OVERLAY_MODE === 'screen' ? 'screen' : 'transparent';
 const effectsScript=process.env.NERI_TYPING_EFFECTS==='0'?'':readFileSync(new URL('./typing-effects/effects.js',import.meta.url),'utf8');
 export const panelScript = readFileSync(new URL('./panel.js', import.meta.url), 'utf8').replace('/* NERI_PANEL_CSS */',readFileSync(new URL('./neri-panel.css',import.meta.url),'utf8'));
+export const usageScript = readFileSync(new URL('./usage.js', import.meta.url),'utf8');
+// Keep all upstream decoration, effects and menu observers out of native mode.
+export const nativeScript = panelScript + `;(() => {
+  function key(e) {
+    if (e.ctrlKey && e.altKey && e.code === 'KeyW') {
+      e.preventDefault();
+      window.__codexPrismPanel.toggle();
+    } else if (e.key === 'Escape' && window.__codexPrismPanel.isOpen) {
+      e.preventDefault();
+      window.__codexPrismPanel.close();
+    }
+  }
+  window.addEventListener('keydown',key,true);
+  function escape(e) {
+    if (e.key === 'Escape' && window.__codexPrismPanel.isOpen) key(e);
+  }
+  window.addEventListener('keyup',escape,true);
+  window.__codexPrism = {
+    themeOnly:true, nativeStyle:true, syncPanelButton(){}, apply(){},
+    drain:()=>[],
+    destroy(){
+      window.removeEventListener('keydown',key,true);
+      window.removeEventListener('keyup',escape,true);
+      window.__codexPrismPanel?.destroy();
+      delete window.__codexPrism;
+    }
+  };
+})();`;
 const bootstrapScript = [effortSliderScript, panelScript, script].join(';\n');
 export function appFileUrl(path) {
   return 'app://fs/@fs/' + path.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/');
@@ -25,7 +54,7 @@ export function selectCodexTargets(targets) {
 
 export function createCodexBridge({ settings, port = 9340 }) {
   const sessions = new Map();
-  const cleanup = 'window.__codexEffortSlider?.destroy();window.__codexPrism?.destroy()';
+  const cleanup = 'window.__neriUsage?.destroy();window.__codexEffortSlider?.destroy();window.__codexPrism?.destroy()';
   let timer, running, stopped = false, openRequested = false, discoverAt = 0;
   let lastStatus = { connected: false, windows: 0, port, error: '等待 Codex 调试端口' };
 
@@ -49,7 +78,7 @@ export function createCodexBridge({ settings, port = 9340 }) {
 
   async function apply(entry, config) {
     const payload = {enabled:config.skinEnabled, config, neriAssetBase, neriOverlayMode};
-    const typing = Boolean(effectsScript && config.skinEnabled && config.typingEffectsEnabled);
+    const typing = Boolean(!config.nativeStyle && effectsScript && config.skinEnabled && config.typingEffectsEnabled);
     const code = `window.__codexPrism.apply(${JSON.stringify(payload)});
 ` +
       (typing ? `if(!window.__codexTypingEffects){${effectsScript}}` : 'window.__codexTypingEffects?.dispose();');
@@ -60,15 +89,12 @@ export function createCodexBridge({ settings, port = 9340 }) {
   async function sync(entry, open) {
     const session = entry.session;
     // The steady-state check drains user actions without rescanning the shell or rebuilding its styles.
-    let state = await session.evaluate(`window.__codexPrism?.themeOnly && window.__codexPrismPanel && window.__codexEffortSlider
-      ? {actions:[...window.__codexPrism.drain(),...window.__codexPrismPanel.drain()],open:window.__codexPrismPanel.isOpen,
+    let state = await session.evaluate(`window.__codexPrism?.themeOnly && window.__codexPrismPanel && window.__neriUsage && (window.__codexPrism.nativeStyle || window.__codexEffortSlider)
+      ? {nativeStyle:!!window.__codexPrism.nativeStyle,id:window.__neriUsage.check(),mounted:!!document.getElementById('neri-usage'),actions:[...window.__codexPrism.drain(),...window.__codexPrismPanel.drain()],open:window.__codexPrismPanel.isOpen,
          cards:document.documentElement.hasAttribute('data-codex-prism') ? ${collectTinyFishCards} : []}
       : null`);
     if (!state) {
       if (!await session.evaluate(`Boolean(document.querySelector('[data-app-shell-frame]'))`)) return false;
-      await session.evaluate(cleanup + ";\n" + bootstrapScript);
-      entry.config = undefined;
-      entry.panelConfig = undefined;
       state = {actions:[],open:false};
     }
     const refreshPanel = open || state.actions.length > 0;
@@ -78,6 +104,27 @@ export function createCodexBridge({ settings, port = 9340 }) {
       else if (action === 'toggle') settings.updateConfig({skinEnabled:!settings.getConfig().skinEnabled});
     }
     const config = settings.getConfig();
+    const nativeStyle = !config.skinEnabled || config.nativeStyle;
+    if (state.nativeStyle !== nativeStyle) {
+      const renderer = nativeStyle ? nativeScript : bootstrapScript;
+      await session.evaluate([cleanup,renderer,usageScript].join(';\n'));
+      entry.config = entry.panelConfig = undefined;
+      entry.read = usageReader();
+      open ||= state.open;
+      state.open = false;
+      state.id = await session.evaluate('window.__neriUsage.check()');
+    }
+    if (config.skinEnabled && config.showUsage && state.id) {
+      entry.read ??= usageReader();
+      const snapshot = await entry.read(state.id);
+      if (entry.snapshot !== snapshot || entry.thread !== state.id || (snapshot && !state.mounted)) {
+        await session.evaluate(`window.__neriUsage.show(${JSON.stringify(state.id)},${JSON.stringify(snapshot)})`);
+      }
+      entry.snapshot = snapshot;
+      entry.thread = state.id;
+    } else if (state.mounted) {
+      await session.evaluate('window.__neriUsage.show(null,null)');
+    }
     if (entry.config !== config) await apply(entry, config);
     if (config.skinEnabled && (state.cards?.length || entry.hadTinyFishCards)) {
       await syncTinyFishCards(session, port, state.cards || []);

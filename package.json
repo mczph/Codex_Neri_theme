@@ -1,13 +1,13 @@
 {
   "name": "neri-desktop-theme",
-  "version": "1.1.62",
-  "description": "独立音理桌面主题：毛玻璃、图标、边框、光标与文字粒子特效",
+  "version": "1.2.0",
+  "description": "Codex 原生外观与本地会话用量，可切换音理完整主题",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://github.com/NeriAmor/Codex_Neri_theme#readme",
+  "homepage": "https://github.com/mczph/Codex_Neri_theme#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/NeriAmor/Codex_Neri_theme.git"
+    "url": "https://github.com/mczph/Codex_Neri_theme.git"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -16,6 +16,7 @@
     "start": "node codex/server.mjs --open",
     "install:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File codex/install-plugin.ps1",
     "test": "node --test test/codex.test.mjs",
+    "test:usage": "node test/usage.mjs",
     "test:browser": "node test/browser.mjs",
     "test:appearance": "node test/appearance.mjs",
     "test:plugin": "node --test test/native-plugin.test.mjs",

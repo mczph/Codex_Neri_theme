@@ -18,6 +18,8 @@
     section.innerHTML=`<div class="neri-panel-ornament" aria-hidden="true"></div>
 <header id="grip" class="neri-header"><div class="neri-header-left"><span class="neri-header-icon" aria-hidden="true"></span><div class="neri-title-group"><h2 class="neri-title">Neri</h2><span class="neri-subtitle">主题设置</span></div><span id="notice" class="neri-status-pill" role="status">正在连接…</span></div><div class="neri-header-actions"><button id="power" class="neri-btn neri-btn-ghost neri-btn-danger">关闭主题</button><button id="close" class="neri-btn neri-btn-icon neri-btn-ghost" aria-label="关闭主题设置">✕</button></div></header>
 <div class="scroll neri-body"><section class="neri-card">
+  <div class="neri-row neri-row-between">${switchMarkup('native','保留原生外观')}${switchMarkup('usage','会话用量')}</div>
+  <div class="neri-divider"></div>
   <div class="neri-row">
     <label class="neri-slider-field"><span class="neri-field-label">不透明度</span><input id="opacity" class="neri-range" aria-label="玻璃不透明度" type="range" min="0.2" max="0.98" step="0.01"><output id="opacity-value" class="neri-value-chip"></output></label>
     <label class="neri-slider-field"><span class="neri-field-label">模糊度</span><input id="blur" class="neri-range" aria-label="界面背景模糊" type="range" min="0" max="40" step="1"><output id="blur-value" class="neri-value-chip"></output></label>
@@ -35,6 +37,8 @@
       input.oninput = ranges;
       input.onchange = () => send({type:'config',patch:{[key]:Number(input.value)}});
     }
+    $('native').onchange = () => send({type:'config',patch:{nativeStyle:$('native').checked}});
+    $('usage').onchange = () => send({type:'config',patch:{showUsage:$('usage').checked}});
     $('typingeffects').onchange = () => send({type:'config',patch:{typingEffectsEnabled:$('typingeffects').checked}});
     $('grip').onpointerdown=e=>{if(e.target.closest('button')||e.button!==0)return;const r=host.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};$('grip').setPointerCapture(e.pointerId);};
     $('grip').onpointermove=e=>{if(!drag)return;host.style.left=Math.max(8,Math.min(innerWidth-host.offsetWidth-8,drag.left+e.clientX-drag.x))+'px';host.style.top=Math.max(8,Math.min(innerHeight-host.offsetHeight-8,drag.top+e.clientY-drag.y))+'px';host.style.right='auto';};
@@ -51,7 +55,7 @@
       host.hidden = false;
       actions.push({type:'panel'});
       window.__codexPrism?.syncPanelButton();
-      if (state) $('opacity').focus();
+      if (state) $('native').focus();
       clamp();
     },
     close,
@@ -63,6 +67,9 @@
       for (const [id,key] of [['opacity','glassOpacity'],['blur','glassBlur']]) {
         if (root.activeElement !== $(id)) $(id).value = config[key];
       }
+      $('native').checked = config.nativeStyle === true;
+      $('usage').checked = config.showUsage !== false;
+      for (const id of ['opacity','blur','typingeffects']) $(id).disabled = $('native').checked;
       $('typingeffects').checked = config.typingEffectsEnabled !== false;
       ranges();
       $('power').textContent = next.enabled ? '关闭主题' : '启用主题';
