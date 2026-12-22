@@ -25,10 +25,13 @@
   const number = n => n == null ? '—' : n.toLocaleString();
   const short = new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
   const formatTime = t => new Date(t).toLocaleString(undefined,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  let key, signature;
+  let key, signature, blocked;
   function current() {
     const nav = document.querySelector('[data-app-shell-frame] #app-shell-sidebar nav.sidebar-navigation, [data-app-shell-frame] [data-app-shell-sidebar] nav.sidebar-navigation');
     if (!nav || nav.closest('[data-app-shell-sidebar-open="false"]') || nav.clientWidth < 150 || nav.clientHeight < 260 || nav.closest('[inert],[aria-hidden="true"]')) return;
+    // Avoid repeated insert/remove cycles in hosts whose children cannot shrink.
+    if (blocked?.nav === nav && blocked.width === nav.clientWidth && blocked.height === nav.clientHeight && blocked.count === nav.childElementCount) return;
+    blocked = undefined;
     const layout = getComputedStyle(nav);
     if (layout.display !== 'flex' || layout.flexDirection !== 'column') return;
     const row = nav.querySelector('[data-app-action-sidebar-thread-active="true"][data-app-action-sidebar-thread-kind="local"]');
@@ -54,7 +57,10 @@
     if (!nav) return;
     if (nav.scrollHeight > nav.clientHeight+1) {
       if (details.open) details.open = false;
-      else clear();
+      else {
+        clear();
+        blocked = {nav,width:nav.clientWidth,height:nav.clientHeight,count:nav.childElementCount};
+      }
     }
     check();
   });
@@ -67,6 +73,7 @@
     key = id;
     root.querySelector('span').textContent = data.total == null ? '会话用量' : short.format(data.total)+' tokens';
     const q = data.quotas[0];
+    root.querySelector('summary').title = '会话用量快照 · '+(data.time ? formatTime(data.time) : '时间未知');
     const windowLabel = m => m%1440===0 ? m/1440+'天' : m%60===0 ? m/60+'h' : m+'分钟';
     root.querySelector('summary b').textContent = q ? windowLabel(q.minutes)+' 余 '+Math.floor(q.remaining)+'%' : '';
     const parts = [];

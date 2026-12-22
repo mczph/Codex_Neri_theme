@@ -26,6 +26,7 @@
 
 ```powershell
 npm test
+npm run test:usage
 npm run test:plugin
 npm run test:browser
 node test/typing-effects.mjs
